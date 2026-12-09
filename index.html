@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ski Tracker</title>
+<style>
+:root{--bg:#f4f7fb;--card:#fff;--text:#14202e;--muted:#5d6b7b;--line:#d9e0e8;--left:#e8590c;--right:#1677ff;--btn:#1677ff;--bt:#fff;--ok:#2f9e44;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#0e141b;--card:#18212c;--text:#e8eef5;--muted:#93a1b1;--line:#2b3846;--left:#ff8a4c;--right:#5aa2ff;--btn:#3b8cff;--bt:#06101c;--ok:#51cf66;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0e141b;--card:#18212c;--text:#e8eef5;--muted:#93a1b1;--line:#2b3846;--left:#ff8a4c;--right:#5aa2ff;--btn:#3b8cff;--bt:#06101c;--ok:#51cf66;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:520px;margin:0 auto;padding:12px}
+h1{font-size:19px;margin:2px 0 8px}
+.tabs{display:flex;gap:6px;margin-bottom:10px}
+.tabs button{flex:1}
+.tabs button.on{background:var(--btn);color:var(--bt);border-color:var(--btn)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}
+.big{font-size:60px;font-weight:700;text-align:center;line-height:1}
+.mut{color:var(--muted);font-size:13px}
+.c{text-align:center}
+canvas{width:100%;height:150px;display:block}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+.grid b{display:block;font-size:20px}
+.grid span{color:var(--muted);font-size:11px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:6px}
+button,select,input,textarea{font:inherit;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--text)}
+button.p{background:var(--btn);color:var(--bt);border-color:var(--btn);font-weight:600}
+button.r{background:#d92d20;color:#fff;border-color:#d92d20;font-weight:600}
+.bar{height:14px;border-radius:7px;background:var(--right);overflow:hidden;margin-top:6px}
+.bar div{height:100%;background:var(--left);width:50%}
+.item{border-top:1px solid var(--line);padding:8px 0;font-size:14px}
+.item:first-child{border-top:0}
+.score{font-size:34px;font-weight:700;color:var(--ok);text-align:center}
+textarea{width:100%;height:110px;font-size:12px;box-sizing:border-box}
+label{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:8px 0;font-size:14px}
+.hide{display:none}
+</style>
+</head>
+<body>
+<main>
+<h1>⛷️ Ski Tracker</h1>
+<div class="tabs">
+  <button class="on" data-tab="live">Live</button>
+  <button data-tab="runs">Runs</button>
+  <button data-tab="set">Settings</button>
+</div>
+
+<!-- ===== LIVE TAB ===== -->
+<section id="live">
+  <div class="card">
+    <div class="big" id="angle">0°</div>
+    <div class="c mut" id="side">Not started</div>
+    <div class="bar" title="Left vs right edge time"><div id="lr"></div></div>
+    <div class="mut c" style="margin-top:4px">Left <span id="lrtxt">50 / 50</span> Right</div>
+  </div>
+  <div class="card"><canvas id="graph"></canvas></div>
+  <div class="card grid">
+    <div><b id="spd">0</b><span id="spdu">km/h</span></div>
+    <div><b id="gf">1.0</b><span>G-force</span></div>
+    <div><b id="pitch">0°</b><span>Slope/pitch</span></div>
+    <div><b id="maxL">0°</b><span>Max left</span></div>
+    <div><b id="maxR">0°</b><span>Max right</span></div>
+    <div><b id="turns">0</b><span>Turns</span></div>
+    <div><b id="maxS">0</b><span>Top speed</span></div>
+    <div><b id="dist">0.00</b><span id="distu">km</span></div>
+    <div><b id="drop">0</b><span>Vertical m</span></div>
+  </div>
+  <div class="card">
+    <div class="mut c">Last turn</div>
+    <div class="score" id="tscore">–</div>
+    <div class="mut c" id="tinfo">Turn quality score appears here</div>
+    <div class="mut c" id="timer" style="margin-top:6px">0:00</div>
+  </div>
+  <div class="card">
+    <div class="row">
+      <button class="p" id="enable">1. Enable sensors</button>
+      <button id="calib">2. Calibrate flat</button>
+      <button id="rec">3. Start run</button>
+    </div>
+    <div class="row">
+      <button id="flip">Flip direction</button>
+      <button id="demo">Demo mode</button>
+    </div>
+    <p class="mut" id="msg">Tap “Enable sensors” first. Allow motion and location access.</p>
+  </div>
+</section>
+
+<!-- ===== RUNS TAB ===== -->
+<section id="runs" class="hide">
+  <div class="card" id="runlist"><span class="mut">No runs yet.</span></div>
+  <div class="card">
+    <div class="row">
+      <button id="csvsum">Show runs CSV</button>
+      <button id="csvlast">Show last run data CSV</button>
+      <button id="clr">Clear runs</button>
+    </div>
+    <textarea id="csv" class="hide" readonly></textarea>
+    <p class="mut">Select the text and copy it into a spreadsheet.</p>
+  </div>
+</section>
+
+<!-- ===== SETTINGS TAB ===== -->
+<section id="set" class="hide">
+  <div class="card">
+    <label>Tilt axis
+      <select id="axis"><option value="gamma">Left/right</option><option value="beta">Front/back</option></select></label>
+    <label>Turn threshold (°) <input id="th" type="number" min="3" max="40" style="width:80px"></label>
+    <label>Smoothing <input id="sm" type="range" min="0.05" max="1" step="0.05"></label>
+    <label>Goal edge angle (°) <input id="goal" type="number" min="10" max="80" style="width:80px"></label>
+    <label>Units <select id="units"><option value="kmh">km/h, km</option><option value="mph">mph, miles</option></select></label>
+    <label>Voice coaching <input id="voice" type="checkbox"></label>
+    <label>Keep screen awake <input id="wake" type="checkbox"></label>
+    <p class="mut">Voice speaks your edge angle after each turn and cheers when you reach your goal.</p>
+  </div>
+</section>
+</main>
+
+<script>
+// ---------- tiny helpers ----------
+const $ = id => document.getElementById(id);
+const load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
+const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+
+// ---------- settings (saved between visits when storage allows) ----------
+const cfg = Object.assign({ axis: 'gamma', th: 10, sm: 0.3, goal: 40, units: 'kmh', voice: false, wake: false }, load('cfg', {}));
+const keys = ['axis', 'th', 'sm', 'goal', 'units'];
+keys.forEach(k => { $(k).value = cfg[k]; $(k).onchange = () => { cfg[k] = k === 'axis' || k === 'units' ? $(k).value : +$(k).value; save('cfg', cfg); showUnits(); }; });
+['voice', 'wake'].forEach(k => { $(k).checked = cfg[k]; $(k).onchange = () => { cfg[k] = $(k).checked; save('cfg', cfg); if (k === 'wake') wakeLock(); }; });
+
+// ---------- tabs ----------
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b));
+  ['live', 'runs', 'set'].forEach(id => $(id).classList.toggle('hide', id !== b.dataset.tab));
+  if (b.dataset.tab === 'live') draw();
+  if (b.dataset.tab === 'runs') renderRuns();
+});
+
+// ---------- app state ----------
+let zero = 0, flipped = false, raw = 0, smooth = 0, pitch = 0, g = 1;
+let spd = 0, lastPos = null, alt = null, wl = null, demoTimer = null;
+let rec = false, t0 = 0, lastT = 0, lastLog = 0;
+let R, cur, hist = [], samples = [];
+const newRun = () => ({ maxL: 0, maxR: 0, maxS: 0, maxG: 0, dist: 0, drop: 0, tl: 0, tr: 0, turns: [] });
+R = newRun(); cur = { side: 0 };
+
+// ---------- sensors ----------
+$('enable').onclick = async () => {
+  try {
+    for (const E of [window.DeviceMotionEvent, window.DeviceOrientationEvent]) {
+      if (E && typeof E.requestPermission === 'function') { const a = await E.requestPermission(); if (a !== 'granted') { msg('Motion access denied.'); return; } }
+    }
+    window.addEventListener('deviceorientation', onOri);
+    window.addEventListener('devicemotion', onMotion);
+    if (navigator.geolocation) navigator.geolocation.watchPosition(onGeo, () => msg('Location unavailable: speed and distance will stay at 0.'), { enableHighAccuracy: true, maximumAge: 1000 });
+    wakeLock();
+    msg('Listening… tilt your phone. No movement? Try Demo mode.');
+  } catch (e) { msg('Sensors not available here. Try Demo mode.'); }
+};
+const onOri = e => { const v = cfg.axis === 'gamma' ? e.gamma : e.beta; if (v == null) return; pitch = cfg.axis === 'gamma' ? e.beta : e.gamma; raw = v; update(); };
+const onMotion = e => { const a = e.accelerationIncludingGravity; if (a && a.x != null) g = Math.hypot(a.x, a.y, a.z) / 9.81; };
+function onGeo(p) {
+  spd = p.coords.speed || 0;                       // metres per second
+  if (rec && lastPos) {
+    R.dist += haversine(lastPos, p.coords);
+    if (p.coords.altitude != null && alt != null && alt - p.coords.altitude > 0.5) R.drop += alt - p.coords.altitude;
+  }
+  if (p.coords.altitude != null && (alt == null || Math.abs(alt - p.coords.altitude) > 0.5)) alt = p.coords.altitude;
+  lastPos = p.coords;
+}
+function haversine(a, b) {                        // distance in metres between two GPS points
+  const r = Math.PI / 180, dLat = (b.latitude - a.latitude) * r, dLon = (b.longitude - a.longitude) * r;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.latitude * r) * Math.cos(b.latitude * r) * Math.sin(dLon / 2) ** 2;
+  return 12742000 * Math.asin(Math.sqrt(h));
+}
+async function wakeLock() { try { if (cfg.wake && navigator.wakeLock) wl = await navigator.wakeLock.request('screen'); else if (wl) { wl.release(); wl = null; } } catch (e) {} }
+
+// ---------- core: tilt -> edge angle, turns, scores ----------
+function update() {
+  const now = performance.now(), dt = lastT ? (now - lastT) / 1000 : 0; lastT = now;
+  const a0 = (raw - zero) * (flipped ? -1 : 1);
+  smooth = smooth * (1 - cfg.sm) + a0 * cfg.sm;
+  const a = smooth, side = a > cfg.th ? 1 : a < -cfg.th ? -1 : 0;
+  hist.push(a); if (hist.length > 300) hist.shift();
+
+  if (rec) {
+    if (a > R.maxR) R.maxR = a;
+    if (-a > R.maxL) R.maxL = -a;
+    if (g > R.maxG) R.maxG = g;
+    if (spd > R.maxS) R.maxS = spd;
+    if (side === 1) R.tr += dt; if (side === -1) R.tl += dt;
+    if (side) {
+      if (side !== cur.side) { endTurn(); cur = { side, peak: 0, gmax: 0, d: 0, n: 0, p1: a, p2: a, t: now }; }
+      cur.peak = Math.max(cur.peak, Math.abs(a)); cur.gmax = Math.max(cur.gmax, g);
+      cur.d += Math.abs(a - 2 * cur.p1 + cur.p2); cur.n++; cur.p2 = cur.p1; cur.p1 = a;   // how "bumpy" the angle is
+    }
+    if (now - lastLog > 100) { lastLog = now; samples.push([((now - t0) / 1000).toFixed(1), a.toFixed(1), g.toFixed(2), (spd * 3.6).toFixed(1)]); }
+  }
+  render(a, side);
+}
+function endTurn() {
+  if (!cur.side || !cur.n) return;
+  // Score: 60 pts for edge angle (50° = full marks) + 40 pts for smoothness. A rough guide, not a lab measurement.
+  const smoothPts = 40 * Math.max(0, 1 - (cur.d / cur.n) / 1.5);
+  const score = Math.round(Math.min(60, cur.peak / 50 * 60) + smoothPts);
+  R.turns.push({ side: cur.side, peak: cur.peak, dur: (performance.now() - cur.t) / 1000, g: cur.gmax, score });
+  $('tscore').textContent = score;
+  $('tinfo').textContent = (cur.side > 0 ? 'Right' : 'Left') + ' turn · ' + Math.round(cur.peak) + '° · ' + cur.gmax.toFixed(1) + ' G';
+  if (cfg.voice && 'speechSynthesis' in window) {
+    const t = Math.round(cur.peak) + (cur.peak >= cfg.goal ? ' degrees. Great carve!' : ' degrees');
+    speechSynthesis.cancel(); speechSynthesis.speak(new SpeechSynthesisUtterance(t));
+  }
+}
+
+// ---------- screen ----------
+const kmh = m => cfg.units === 'mph' ? m * 2.23694 : m * 3.6;
+function showUnits() { $('spdu').textContent = cfg.units === 'mph' ? 'mph' : 'km/h'; $('distu').textContent = cfg.units === 'mph' ? 'miles' : 'km'; }
+function render(a, side) {
+  $('angle').textContent = Math.round(Math.abs(a)) + '°';
+  $('side').textContent = side === 1 ? 'Right edge' : side === -1 ? 'Left edge' : 'Flat';
+  $('spd').textContent = Math.round(kmh(spd)); $('gf').textContent = g.toFixed(1); $('pitch').textContent = Math.round(pitch) + '°';
+  $('maxL').textContent = Math.round(R.maxL) + '°'; $('maxR').textContent = Math.round(R.maxR) + '°';
+  $('turns').textContent = R.turns.length; $('maxS').textContent = Math.round(kmh(R.maxS));
+  $('dist').textContent = (cfg.units === 'mph' ? R.dist / 1609.34 : R.dist / 1000).toFixed(2); $('drop').textContent = Math.round(R.drop);
+  const tot = R.tl + R.tr, l = tot ? Math.round(R.tl / tot * 100) : 50;
+  $('lr').style.width = l + '%'; $('lrtxt').textContent = l + ' / ' + (100 - l);
+  if (rec) { const s = Math.floor((performance.now() - t0) / 1000); $('timer').textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+  draw();
+}
+const cv = $('graph');
+function draw() {
+  if (!cv.clientWidth) return;
+  const d = devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+  cv.width = w * d; cv.height = h * d;
+  const x = cv.getContext('2d'); x.scale(d, d);
+  const css = getComputedStyle(document.documentElement), y = v => h / 2 - v / 60 * (h / 2 - 6);
+  x.strokeStyle = css.getPropertyValue('--line'); x.lineWidth = 1;
+  [0, cfg.goal, -cfg.goal].forEach((v, i) => { x.setLineDash(i ? [4, 4] : []); x.beginPath(); x.moveTo(0, y(v)); x.lineTo(w, y(v)); x.stroke(); });
+  x.setLineDash([]); x.lineWidth = 2;
+  for (let i = 1; i < hist.length; i++) {
+    x.strokeStyle = css.getPropertyValue(hist[i] >= 0 ? '--right' : '--left');
+    x.beginPath(); x.moveTo((i - 1) / 300 * w, y(hist[i - 1])); x.lineTo(i / 300 * w, y(hist[i])); x.stroke();
+  }
+}
+
+// ---------- buttons ----------
+$('calib').onclick = () => { zero = raw; smooth = 0; hist = []; msg('Calibrated: this position is now 0°.'); };
+$('flip').onclick = () => { flipped = !flipped; msg('Direction flipped.'); };
+$('rec').onclick = () => {
+  if (!rec) { R = newRun(); cur = { side: 0 }; samples = []; t0 = performance.now(); rec = true; $('rec').textContent = 'Stop run'; $('rec').className = 'r'; msg('Run started. Ski safe!'); }
+  else { endTurn(); rec = false; $('rec').textContent = '3. Start run'; $('rec').className = ''; saveRun(); msg('Run saved in the Runs tab.'); }
+};
+$('demo').onclick = () => {
+  if (demoTimer) { clearInterval(demoTimer); demoTimer = null; msg('Demo off.'); return; }
+  let t = 0; spd = 8;
+  demoTimer = setInterval(() => { t += 0.045; raw = zero + Math.sin(t) * (25 + 15 * Math.sin(t / 7)) * (flipped ? -1 : 1);
+    g = 1 + Math.abs(Math.sin(t)) * 0.8; pitch = 15; spd = 8 + Math.sin(t / 5) * 3;
+    if (rec) { R.dist += spd * 0.03; R.drop += spd * 0.004; } update(); }, 30);
+  msg('Demo on: fake turns. Press Start run to record stats.');
+};
+const msg = t => $('msg').textContent = t;
+
+// ---------- run history ----------
+let runs = load('runs', []);
+function saveRun() {
+  const T = R.turns, avg = T.length ? Math.round(T.reduce((s, t) => s + t.score, 0) / T.length) : 0;
+  runs.unshift({ date: new Date().toLocaleString(), dur: Math.round((performance.now() - t0) / 1000), turns: T.length, avg,
+    maxL: Math.round(R.maxL), maxR: Math.round(R.maxR), maxS: Math.round(R.maxS * 3.6), dist: Math.round(R.dist), drop: Math.round(R.drop), maxG: +R.maxG.toFixed(1),
+    bal: Math.round(R.tl / ((R.tl + R.tr) || 1) * 100) });
+  runs = runs.slice(0, 50); save('runs', runs); renderRuns();
+}
+function renderRuns() {
+  $('runlist').innerHTML = runs.length ? runs.map(r => '<div class="item"><b>' + r.date + '</b> · ' + Math.floor(r.dur / 60) + ':' + String(r.dur % 60).padStart(2, '0') +
+    '<br>Score <b>' + r.avg + '</b> · ' + r.turns + ' turns · L ' + r.maxL + '° / R ' + r.maxR + '° · balance ' + r.bal + '/' + (100 - r.bal) +
+    '<br><span class="mut">Top ' + r.maxS + ' km/h · ' + (r.dist / 1000).toFixed(2) + ' km · ' + r.drop + ' m down · ' + r.maxG + ' G max</span></div>').join('') : '<span class="mut">No runs yet.</span>';
+}
+const showCsv = t => { $('csv').classList.remove('hide'); $('csv').value = t; $('csv').select(); };
+$('csvsum').onclick = () => showCsv('date,seconds,turns,avg_score,max_left,max_right,top_kmh,meters,vertical_m,max_g,left_pct\n' +
+  runs.map(r => [r.date.replace(',', ''), r.dur, r.turns, r.avg, r.maxL, r.maxR, r.maxS, r.dist, r.drop, r.maxG, r.bal].join(',')).join('\n'));
+$('csvlast').onclick = () => showCsv('seconds,angle,g,kmh\n' + samples.map(s => s.join(',')).join('\n'));
+$('clr').onclick = () => { if ($('clr').dataset.sure) { runs = []; save('runs', runs); renderRuns(); $('clr').textContent = 'Clear runs'; delete $('clr').dataset.sure; } else { $('clr').dataset.sure = 1; $('clr').textContent = 'Tap again to confirm'; } };
+
+showUnits(); renderRuns(); draw(); addEventListener('resize', draw);
+</script>
+</body>
+</html>
